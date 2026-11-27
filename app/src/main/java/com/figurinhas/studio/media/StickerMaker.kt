@@ -2,14 +2,15 @@ package com.figurinhas.studio.media
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.os.Build
 import java.io.ByteArrayOutputStream
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
 /** Regras do WhatsApp: 512x512, WebP; estática ≤100KB, animada ≤500KB; ícone 96x96 PNG ≤50KB. */
 object StickerMaker {
@@ -19,43 +20,80 @@ object StickerMaker {
     const val TRAY_SIZE = 96
     const val TRAY_MAX_BYTES = 50 * 1024
 
-    /** Desenha [src] centralizado num quadro 512x512 transparente, com legenda opcional. */
-    fun compose(src: Bitmap, fill: Boolean, caption: String?): Bitmap {
+    /** Gera o quadro 512x512 final (mesmo desenho usado na pré-visualização). */
+    fun compose(src: Bitmap, transform: ImageTransform, text: TextLayer?): Bitmap {
         val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        val sw = src.width.toFloat()
-        val sh = src.height.toFloat()
-        val scale = if (fill) max(SIZE / sw, SIZE / sh) else min(SIZE / sw, SIZE / sh)
-        val w = sw * scale
-        val h = sh * scale
-        val left = (SIZE - w) / 2f
-        val top = (SIZE - h) / 2f
-        canvas.drawBitmap(src, null, RectF(left, top, left + w, top + h), Paint(Paint.FILTER_BITMAP_FLAG))
-        if (!caption.isNullOrBlank()) drawCaption(canvas, caption.trim())
+        render(Canvas(out), src, transform, text)
         return out
     }
 
-    private fun drawCaption(canvas: Canvas, text: String) {
-        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-            textSize = 72f
+    /** Desenha imagem + texto num canvas no espaço 512x512. */
+    fun render(canvas: Canvas, src: Bitmap, t: ImageTransform, text: TextLayer?) {
+        val sw = src.width.toFloat()
+        val sh = src.height.toFloat()
+        val s = min(SIZE / sw, SIZE / sh) * t.scale
+        canvas.save()
+        canvas.translate(SIZE / 2f + t.offsetX, SIZE / 2f + t.offsetY)
+        canvas.rotate(t.rotation)
+        canvas.scale(s, s)
+        canvas.drawBitmap(src, -sw / 2f, -sh / 2f, bitmapPaint)
+        canvas.restore()
+        if (text != null && text.text.isNotBlank()) drawText(canvas, text)
+    }
+
+    private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+
+    private fun fillPaint(layer: TextLayer) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = layer.color
+        typeface = StickerFonts.get(layer.font)
+        textAlign = Paint.Align.CENTER
+        textSize = layer.size
+    }
+
+    private fun lines(layer: TextLayer) = layer.text.trimEnd().split('\n')
+
+    /** Largura e altura do bloco de texto (sem rotação). */
+    fun textSize(layer: TextLayer): Pair<Float, Float> {
+        val p = fillPaint(layer)
+        val ls = lines(layer)
+        return (ls.maxOfOrNull { p.measureText(it) } ?: 0f) to ls.size * layer.size * 1.15f
+    }
+
+    /** O ponto (x, y) no espaço 512 toca o texto? */
+    fun hitText(layer: TextLayer, x: Float, y: Float, slop: Float = 28f): Boolean {
+        if (layer.text.isBlank()) return false
+        val (w, h) = textSize(layer)
+        val dx = x - layer.x
+        val dy = y - layer.y
+        val r = Math.toRadians(layer.rotation.toDouble())
+        val lx = dx * cos(r) + dy * sin(r)
+        val ly = -dx * sin(r) + dy * cos(r)
+        return abs(lx) <= w / 2 + slop && abs(ly) <= h / 2 + slop
+    }
+
+    private fun drawText(canvas: Canvas, layer: TextLayer) {
+        val fill = fillPaint(layer)
+        val stroke = layer.outline?.let {
+            Paint(fill).apply {
+                color = it
+                style = Paint.Style.STROKE
+                strokeWidth = layer.size / 6f
+                strokeJoin = Paint.Join.ROUND
+            }
         }
-        val maxWidth = SIZE - 40f
-        while (fillPaint.measureText(text) > maxWidth && fillPaint.textSize > 24f) {
-            fillPaint.textSize -= 2f
+        val ls = lines(layer)
+        val lineH = layer.size * 1.15f
+        val top = -ls.size * lineH / 2f
+        canvas.save()
+        canvas.translate(layer.x, layer.y)
+        canvas.rotate(layer.rotation)
+        ls.forEachIndexed { i, line ->
+            // linha de base: centraliza verticalmente cada linha na sua faixa
+            val base = top + i * lineH + lineH / 2f - (fill.ascent() + fill.descent()) / 2f
+            stroke?.let { canvas.drawText(line, 0f, base, it) }
+            canvas.drawText(line, 0f, base, fill)
         }
-        val strokePaint = Paint(fillPaint).apply {
-            color = Color.BLACK
-            style = Paint.Style.STROKE
-            strokeWidth = fillPaint.textSize / 6f
-            strokeJoin = Paint.Join.ROUND
-        }
-        val x = SIZE / 2f
-        val y = SIZE - 28f - fillPaint.descent()
-        canvas.drawText(text, x, y, strokePaint)
-        canvas.drawText(text, x, y, fillPaint)
+        canvas.restore()
     }
 
     fun encodeWebp(bmp: Bitmap, quality: Int): ByteArray {

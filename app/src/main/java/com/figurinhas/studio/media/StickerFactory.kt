@@ -12,8 +12,8 @@ data class StickerRequest(
     val animated: Boolean,
     /** Imagem já processada (ex.: com fundo removido) para figurinha a partir de foto. */
     val image: Bitmap?,
-    val fill: Boolean,
-    val caption: String,
+    val transform: ImageTransform,
+    val text: TextLayer?,
     val emojis: List<String>,
     val startMs: Long,
     val lengthMs: Long,
@@ -29,7 +29,7 @@ object StickerFactory {
     fun build(context: Context, req: StickerRequest, onProgress: (String) -> Unit): StickerResult {
         if (!req.animated || req.kind == MediaKind.IMAGE) {
             val src = req.image ?: MediaLoader.loadImage(context, req.uri)
-            val composed = StickerMaker.compose(src, req.fill, req.caption)
+            val composed = StickerMaker.compose(src, req.transform, req.text)
             onProgress("Gerando figurinha…")
             val bytes = if (req.animated) {
                 // Foto em pacote animado: animação de 2 quadros iguais.
@@ -46,7 +46,7 @@ object StickerFactory {
         val frames = ArrayList<Bitmap>(count)
         MediaLoader.extractFrames(context, req.uri, req.kind, req.startMs, length, count) { i, raw ->
             onProgress("Extraindo quadros ${i + 1}/$count…")
-            frames += StickerMaker.compose(raw, req.fill, req.caption)
+            frames += StickerMaker.compose(raw, req.transform, req.text)
             raw.recycle()
         }
         val bytes = StickerMaker.encodeAnimated(frames, frameMs, onProgress)
