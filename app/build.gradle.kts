@@ -49,4 +49,9 @@ dependencies {
     implementation("io.coil-kt:coil-gif:2.7.0")
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
+    testImplementation("junit:junit:4.13.2")
+}
+
+tasks.withType<Test>().configureEach {
+    systemProperty("webpOut", layout.buildDirectory.file("anim-test.webp").get().asFile.path)
 }
