@@ -39,3 +39,14 @@ luac.out
 *.x86_64
 *.hex
 
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+*.apk
+*.aab
+!gradle/wrapper/gradle-wrapper.jar

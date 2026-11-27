@@ -1,0 +1,1 @@
+-keep class com.figurinhas.studio.whatsapp.StickerContentProvider { *; }

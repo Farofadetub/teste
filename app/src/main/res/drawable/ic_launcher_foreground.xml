@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Figurinha com canto "descolando" -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M34,30h40a4,4 0,0 1,4 4v24l-20,20h-24a4,4 0,0 1,-4 -4v-40a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#FFB9CCFF"
+        android:pathData="M78,58l-20,20v-14a6,6 0,0 1,6 -6z" />
+    <path
+        android:fillColor="#FF2F6BFF"
+        android:pathData="M44,46a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0zM59,46a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z" />
+    <path
+        android:strokeColor="#FF2F6BFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M44,58q10,8 20,0" />
+</vector>
